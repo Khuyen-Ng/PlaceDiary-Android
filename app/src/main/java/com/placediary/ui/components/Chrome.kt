@@ -331,4 +331,3 @@ fun BorderedRow(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, co
         content = content,
     )
 }
-& $adb pair
