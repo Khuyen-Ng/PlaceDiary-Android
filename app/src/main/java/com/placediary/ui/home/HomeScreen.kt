@@ -1,5 +1,7 @@
 package com.placediary.ui.home
 
+import androidx.compose.ui.graphics.Color
+
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -8,6 +10,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
@@ -17,9 +20,12 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
+import androidx.compose.foundation.border
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -39,6 +45,8 @@ import com.placediary.ui.components.EmptyState
 import com.placediary.ui.components.IconAction
 import com.placediary.ui.components.MemoryRow
 import com.placediary.ui.components.PdCard
+import com.placediary.ui.components.StampBadge
+import com.placediary.ui.components.TapeStrip
 import com.placediary.ui.components.PdIcon
 import com.placediary.ui.components.ScreenColumn
 import com.placediary.ui.components.SectionHeader
@@ -123,13 +131,16 @@ fun HomeScreen(
             Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 16.dp).padding(top = 8.dp, bottom = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp),
         ) {
-            Row(Modifier.fillMaxWidth().height(44.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(
+                Modifier.fillMaxWidth().clip(androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).background(com.placediary.ui.theme.SkyBlue.copy(alpha = 0.72f)).border(1.dp, com.placediary.ui.theme.GlassBorder, androidx.compose.foundation.shape.RoundedCornerShape(22.dp)).padding(horizontal = 16.dp, vertical = 14.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
                 Column(Modifier.weight(1f)) {
-                    Text("Xin chào,", style = PdText.Caption.copy(color = TextSecondary))
-                    Text(profile?.fullName?.ifBlank { null } ?: "Bạn", style = PdText.H2, maxLines = 1)
+                    Text("Xin chào, người đi tìm kỷ niệm", style = PdText.Caption.copy(color = Color.White.copy(alpha = 0.9f)))
+                    Text(profile?.fullName?.ifBlank { null } ?: "Bạn", style = PdText.H2.copy(color = Color.White), maxLines = 1)
                 }
                 Box {
-                    IconAction(R.drawable.ic_bell, onOpenNotifications)
+                    IconAction(R.drawable.ic_bell, onOpenNotifications, tint = Color.White)
                     if (hasUnread) {
                         Box(
                             Modifier.align(Alignment.TopEnd).padding(top = 8.dp, end = 9.dp).size(8.dp)
@@ -145,9 +156,9 @@ fun HomeScreen(
             CheckInCta(onCheckIn)
 
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                StatCard(places.toString(), "Địa điểm", Modifier.weight(1f))
-                StatCard(visits.toString(), "Lượt ghé", Modifier.weight(1f))
-                StatCard(Fmt.moneyShort(cost), "Chi phí T${YearMonth.now().monthValue}", Modifier.weight(1f))
+                StatCard(R.drawable.ic_map_pin, places.toString(), "Địa điểm", Modifier.weight(1f))
+                StatCard(R.drawable.ic_ticket, visits.toString(), "Lượt ghé", Modifier.weight(1f))
+                StatCard(R.drawable.ic_wallet, Fmt.moneyShort(cost), "Chi phí T${YearMonth.now().monthValue}", Modifier.weight(1f))
             }
 
             SectionHeader("Kỷ niệm gần đây", Modifier.padding(top = 4.dp), "Xem tất cả", onOpenJournal)
@@ -182,31 +193,46 @@ fun HomeScreen(
 
 @Composable
 private fun CheckInCta(onClick: () -> Unit) {
-    Row(
+    Box(
         Modifier
             .fillMaxWidth()
-            .height(80.dp)
-            .clip(androidx.compose.foundation.shape.RoundedCornerShape(20.dp))
-            .background(BrandPrimary)
-            .clickable(onClick = onClick)
-            .padding(horizontal = 20.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
+            .height(104.dp)
+            .clip(androidx.compose.foundation.shape.RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick),
     ) {
-        Box(Modifier.size(44.dp).clip(CircleShape).background(BrandPrimaryDark), contentAlignment = Alignment.Center) {
-            PdIcon(R.drawable.ic_plus, tint = TextOnPrimary, size = 24.dp)
-        }
-        Column {
-            Text("Check-in", style = PdText.H2.copy(color = TextOnPrimary))
-            Text("Lưu lại nơi bạn đang ở ngay bây giờ", style = PdText.Caption.copy(color = TextOnPrimary))
+        androidx.compose.foundation.Image(
+            painterResource(R.drawable.photo_alley),
+            contentDescription = null,
+            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+            modifier = Modifier.matchParentSize(),
+        )
+        Box(
+            Modifier.matchParentSize().background(
+                androidx.compose.ui.graphics.Brush.horizontalGradient(
+                    listOf(BrandPrimaryDark.copy(alpha = 0.92f), BrandPrimaryDark.copy(alpha = 0.55f)),
+                ),
+            ),
+        )
+        Row(
+            Modifier.matchParentSize().padding(horizontal = 20.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            StampBadge(R.drawable.ic_map_pin, size = 52.dp, tint = TextOnPrimary, angle = -8f)
+            Column(Modifier.weight(1f)) {
+                Text("Check-in", style = PdText.H1.copy(color = TextOnPrimary))
+                Text("Lưu lại nơi bạn đang ở ngay bây giờ", style = PdText.Caption.copy(color = TextOnPrimary))
+            }
+            PdIcon(R.drawable.ic_plane, tint = TextOnPrimary.copy(alpha = 0.85f), size = 28.dp)
         }
     }
 }
 
 @Composable
-private fun StatCard(value: String, label: String, modifier: Modifier = Modifier) {
+private fun StatCard(iconRes: Int, value: String, label: String, modifier: Modifier = Modifier) {
     PdCard(modifier) {
         Column(Modifier.padding(horizontal = 14.dp, vertical = 12.dp)) {
+            PdIcon(iconRes, tint = BrandPrimary, size = 18.dp)
             Text(value, style = PdText.DisplayNumber.copy(color = BrandPrimaryDark), maxLines = 1)
             Text(label, style = PdText.Caption.copy(color = TextSecondary), maxLines = 1, modifier = Modifier.padding(top = 2.dp))
         }

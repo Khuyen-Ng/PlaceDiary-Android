@@ -1,7 +1,11 @@
 package com.placediary.ui.navigation
 
 import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
+import com.placediary.R
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Scaffold
@@ -172,37 +176,60 @@ private fun AppNavHost(initial: Startup, current: Startup) {
         }
     }
 
-    Scaffold(
-        containerColor = BgCanvas,
-        contentWindowInsets = androidx.compose.foundation.layout.WindowInsets(0),
-        snackbarHost = { PdSnackbarHost(snackbar, Modifier.padding(bottom = if (tabFor(route) != null) 0.dp else 8.dp)) },
-        bottomBar = {
-            tabFor(route)?.let { tab ->
-                BottomNavBar(tab) { target -> navController.openTab(target) }
-            }
-        },
-    ) { padding ->
-        NavHost(navController, startDestination = startDestination, modifier = Modifier.padding(padding)) {
-            composable(Routes.LOGIN) { LoginScreen() }
+    val backdrop = when (tabFor(route)) {
+        MainTab.Home -> R.drawable.bg_alps
+        MainTab.Groups -> R.drawable.bg_interlaken
+        MainTab.Profile -> R.drawable.bg_wall
+        null -> if (route == Routes.JOURNAL) R.drawable.bg_treestreet else R.drawable.bg_village
+    }
+    // Chiều cao thanh điều hướng dưới (60 + 10 + vùng nút hệ thống). Mỗi màn tab tự chừa chỗ này,
+    // thay vì padding chung của Scaffold: nếu không, khi thoát màn chi tiết về tab, phần padding
+    // đổi tức thì làm màn đang thoát bị giật lên.
+    val barHeight = 70.dp + androidx.compose.foundation.layout.WindowInsets.navigationBars
+        .asPaddingValues().calculateBottomPadding()
+    val tabInset = Modifier.padding(bottom = barHeight)
+    val currentTab = tabFor(route)
+
+    // Bảng màu sepia cũ chỉ dành cho màn đăng nhập. Gắn theo route (ngay trong lúc dựng) để Home
+    // dựng lần đầu đã là màu mới, không còn nháy giao diện cũ sau khi đăng nhập.
+    val onLogin = (route ?: startDestination) == Routes.LOGIN
+    if (com.placediary.ui.theme.LegacyPalette != onLogin) com.placediary.ui.theme.LegacyPalette = onLogin
+
+    Box(Modifier.fillMaxSize().background(BgCanvas)) {
+    androidx.compose.animation.Crossfade(backdrop, animationSpec = androidx.compose.animation.core.tween(350), label = "backdrop") {
+        com.placediary.ui.components.NatureBackdrop(it)
+    }
+    run {
+        NavHost(
+            navController,
+            startDestination = startDestination,
+            modifier = Modifier.fillMaxSize(),
+            // các màn trong suốt chồng lên nhau lúc chuyển, nên màn cũ mờ thật nhanh, màn mới hiện ngay sau
+            enterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 60)) },
+            exitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) },
+            popEnterTransition = { androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200, delayMillis = 60)) },
+            popExitTransition = { androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)) },
+        ) {
+            composable(Routes.LOGIN, exitTransition = { androidx.compose.animation.ExitTransition.None }) { LoginScreen() }
             composable(Routes.PERMISSIONS) { PermissionsScreen() }
 
             composable(Routes.HOME) {
-                HomeScreen(
+                Box(tabInset) { HomeScreen(
                     onCheckIn = { navController.navigate(Routes.checkIn()) },
                     onOpenNotifications = { navController.navigate(Routes.NOTIFICATIONS) },
                     onOpenProfile = { navController.openTab(MainTab.Profile) },
                     onOpenJournal = { navController.navigate(Routes.journal()) },
                     onOpenMemory = { navController.navigate(Routes.memory(it)) },
-                )
+                ) }
             }
             composable(Routes.JOURNAL, arguments = listOf(navArgument("tab") { type = NavType.StringType })) { entry ->
                 val tab = entry.arguments?.getString("tab")?.let { runCatching { JournalTab.valueOf(it) }.getOrNull() } ?: JournalTab.All
-                JournalScreen(
+                Box(tabInset) { JournalScreen(
                     initialTab = tab,
                     onBack = { navController.popBackStack() },
                     onOpenMemory = { navController.navigate(Routes.memory(it)) },
                     onCheckIn = { navController.navigate(Routes.checkIn()) },
-                )
+                ) }
             }
             composable(Routes.MEMORY, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                 MemoryDetailScreen(
@@ -213,20 +240,20 @@ private fun AppNavHost(initial: Startup, current: Startup) {
                 )
             }
             composable(Routes.NOTIFICATIONS) {
-                NotificationsScreen(
+                Box(tabInset) { NotificationsScreen(
                     onBack = { navController.popBackStack() },
                     onOpenMemory = { navController.navigate(Routes.memory(it)) },
                     onOpenGroup = { navController.navigate(Routes.groupDetail(it)) },
                     onCheckInAt = { navController.navigate(Routes.checkIn(placeId = it)) },
-                )
+                ) }
             }
 
             composable(Routes.GROUPS) {
-                GroupsScreen(
+                Box(tabInset) { GroupsScreen(
                     onCreate = { navController.navigate(Routes.groupForm()) },
                     onJoin = { navController.navigate(Routes.groupJoin()) },
                     onOpenGroup = { navController.navigate(Routes.groupDetail(it)) },
-                )
+                ) }
             }
             composable(
                 Routes.GROUP_FORM,
@@ -254,13 +281,13 @@ private fun AppNavHost(initial: Startup, current: Startup) {
             }
             composable(Routes.GROUP_DETAIL, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                 val id = entry.arguments!!.getString("id")!!
-                GroupDetailScreen(
+                Box(tabInset) { GroupDetailScreen(
                     groupId = id,
                     onBack = { navController.popBackStack() },
                     onSettings = { navController.navigate(Routes.groupSettings(id)) },
                     onOpenMemory = { navController.navigate(Routes.memory(it)) },
                     onCheckIn = { navController.navigate(Routes.checkIn(groupId = id)) },
-                )
+                ) }
             }
             composable(Routes.GROUP_SETTINGS, arguments = listOf(navArgument("id") { type = NavType.StringType })) { entry ->
                 val id = entry.arguments!!.getString("id")!!
@@ -273,16 +300,33 @@ private fun AppNavHost(initial: Startup, current: Startup) {
             }
 
             composable(Routes.PROFILE) {
-                ProfileScreen(
+                Box(tabInset) { ProfileScreen(
                     onOpenGroups = { navController.openTab(MainTab.Groups) },
                     onOpenJournal = { navController.navigate(Routes.journal()) },
                     onOpenSettings = { navController.navigate(Routes.SETTINGS) },
-                )
+                ) }
             }
             composable(Routes.SETTINGS) { SettingsScreen(onBack = { navController.popBackStack() }) }
 
             checkInGraph(navController)
         }
+    }
+    // thanh điều hướng nổi phía trên, hiện/ẩn mờ dần theo màn hình
+    androidx.compose.animation.AnimatedVisibility(
+        visible = currentTab != null,
+        modifier = Modifier.align(androidx.compose.ui.Alignment.BottomCenter),
+        enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(200)),
+        exit = androidx.compose.animation.fadeOut(androidx.compose.animation.core.tween(120)),
+    ) {
+        // giữ tab cuối cùng để thanh không đổi highlight giữa lúc đang mờ đi
+        val shown = remember { androidx.compose.runtime.mutableStateOf(MainTab.Home) }
+        if (currentTab != null) shown.value = currentTab
+        BottomNavBar(shown.value) { target -> navController.openTab(target) }
+    }
+    PdSnackbarHost(
+        snackbar,
+        Modifier.align(androidx.compose.ui.Alignment.BottomCenter).padding(bottom = if (currentTab != null) barHeight else 8.dp),
+    )
     }
 }
 

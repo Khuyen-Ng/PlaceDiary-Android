@@ -96,7 +96,7 @@ fun PlacePickerScreen(
     ScreenColumn {
         PdTopBar("Chọn địa điểm", onBack = onBack)
         PdSearchField(vm.query, vm::onQueryChange, "Tìm tên quán, địa chỉ...", Modifier.padding(horizontal = 16.dp))
-        Box(Modifier.weight(1f).fillMaxWidth().background(Color.White).padding(top = 12.dp)) {
+        Box(Modifier.weight(1f).fillMaxWidth().background(androidx.compose.ui.graphics.Color(0xCCFAF7EE)).padding(top = 12.dp)) {
             if (vm.query.isNotBlank()) {
                 SearchResults(vm.search, { onPlaceChosen(it.toEntity()) }) { onCreatePlace(vm.center) }
             } else {

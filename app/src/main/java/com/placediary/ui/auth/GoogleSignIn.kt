@@ -5,7 +5,7 @@ import androidx.credentials.CredentialManager
 import androidx.credentials.CustomCredential
 import androidx.credentials.GetCredentialRequest
 import androidx.credentials.exceptions.GetCredentialCancellationException
-import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GetSignInWithGoogleOption
 import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import com.placediary.BuildConfig
 import java.security.MessageDigest
@@ -28,10 +28,8 @@ suspend fun requestGoogleToken(context: Context): GoogleSignInResult {
     val hashedNonce = MessageDigest.getInstance("SHA-256")
         .digest(rawNonce.toByteArray())
         .joinToString("") { "%02x".format(it) }
-    val option = GetGoogleIdOption.Builder()
-        .setServerClientId(BuildConfig.GOOGLE_WEB_CLIENT_ID)
+    val option = GetSignInWithGoogleOption.Builder(BuildConfig.GOOGLE_WEB_CLIENT_ID)
         .setNonce(hashedNonce)
-        .setFilterByAuthorizedAccounts(false)
         .build()
     val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
     return try {
@@ -49,3 +47,10 @@ suspend fun requestGoogleToken(context: Context): GoogleSignInResult {
         GoogleSignInResult.Failure("Không thể đăng nhập bằng Google. Vui lòng kiểm tra kết nối mạng và thử lại.\n($detail)")
     }
 }
+
+/** SHA-1 chứng chỉ ký của chính app đang chạy, để đối chiếu với client Android trên Google Cloud. */
+fun appSigningSha1(context: Context): String = runCatching {
+    val info = context.packageManager.getPackageInfo(context.packageName, android.content.pm.PackageManager.GET_SIGNING_CERTIFICATES)
+    val cert = info.signingInfo?.apkContentsSigners?.firstOrNull() ?: return@runCatching "không đọc được"
+    MessageDigest.getInstance("SHA-1").digest(cert.toByteArray()).joinToString(":") { "%02X".format(it) }
+}.getOrDefault("không đọc được")

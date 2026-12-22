@@ -154,7 +154,7 @@ fun JoinGroupScreen(initialCode: String, onBack: () -> Unit, onJoined: (String) 
             }
             Text("Nhập mã mời", style = PdText.H1, modifier = Modifier.padding(top = 16.dp))
             Text(
-                "Mã gồm 6 ký tự",
+                "Mã gồm 6 ký tự, lấy từ trưởng nhóm hoặc thành viên trong nhóm.",
                 style = PdText.Body.copy(color = TextSecondary),
                 textAlign = TextAlign.Center,
                 modifier = Modifier.padding(top = 8.dp),
