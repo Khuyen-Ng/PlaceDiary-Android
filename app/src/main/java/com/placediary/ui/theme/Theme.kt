@@ -4,7 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
 
-private val LightColors = lightColorScheme(
+private fun lightColors() = lightColorScheme(
     primary = BrandPrimary,
     onPrimary = TextOnPrimary,
     primaryContainer = BrandPrimarySoft,
@@ -24,7 +24,7 @@ private val LightColors = lightColorScheme(
 @Composable
 fun PlaceDiaryTheme(content: @Composable () -> Unit) {
     MaterialTheme(
-        colorScheme = LightColors,
+        colorScheme = lightColors(),
         typography = AppTypography,
         content = content,
     )

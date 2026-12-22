@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -24,6 +25,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.res.painterResource
@@ -43,6 +46,7 @@ import com.placediary.ui.theme.BrandPrimary
 import com.placediary.ui.theme.BrandPrimaryDark
 import com.placediary.ui.theme.BrandPrimarySoft
 import com.placediary.ui.theme.PdText
+import com.placediary.ui.theme.PolaroidWhite
 import com.placediary.ui.theme.StatusDanger
 import com.placediary.ui.theme.StatusDangerSoft
 import com.placediary.ui.theme.StatusStar
@@ -51,8 +55,8 @@ import com.placediary.ui.theme.TextOnPrimary
 import com.placediary.ui.theme.TextSecondary
 import java.io.File
 
-val CardShape = RoundedCornerShape(16.dp)
-val ControlShape = RoundedCornerShape(16.dp)
+val CardShape = RoundedCornerShape(10.dp)
+val ControlShape = RoundedCornerShape(12.dp)
 
 @Composable
 fun PdIcon(
@@ -112,15 +116,20 @@ fun PdButton(
 fun PdCard(
     modifier: Modifier = Modifier,
     onClick: (() -> Unit)? = null,
-    background: Color = BgSurface,
-    borderColor: Color = BorderDefault,
+    background: Color = Color.Unspecified,
+    borderColor: Color = Color.Unspecified,
     content: @Composable () -> Unit,
 ) {
+    // Mặc định là kính mờ nổi trên ảnh nền; riêng màn đăng nhập (bảng màu cũ) giữ thẻ giấy đặc.
+    val glass = background == Color.Unspecified && !com.placediary.ui.theme.LegacyPalette
+    val fill = if (background == Color.Unspecified) BgSurface else background
+    val stroke = if (borderColor != Color.Unspecified) borderColor else if (glass) com.placediary.ui.theme.GlassBorder else BorderDefault
     Box(
         modifier = modifier
+            .shadow(if (glass) 12.dp else 2.dp, CardShape, ambientColor = if (glass) Color(0x40000000) else BorderDefault, spotColor = if (glass) Color(0x40000000) else BorderDefault)
             .clip(CardShape)
-            .background(background)
-            .border(BorderStroke(1.dp, borderColor), CardShape)
+            .then(if (glass) Modifier.background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(com.placediary.ui.theme.GlassTop, com.placediary.ui.theme.GlassBottom))) else Modifier.background(fill))
+            .border(BorderStroke(1.dp, stroke), CardShape)
             .then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier),
     ) { content() }
 }
@@ -202,6 +211,8 @@ private val placeholderTints = listOf(
     BrandGroupSoft to BrandGroup,
 )
 
+private val placeholderIcons = listOf(R.drawable.ic_compass, R.drawable.ic_leaf, R.drawable.ic_map)
+
 /** Ảnh vuông bo góc; chưa có ảnh thì hiện ô màu nhạt kèm icon ảnh như thiết kế. */
 @Composable
 fun PhotoThumb(
@@ -211,7 +222,19 @@ fun PhotoThumb(
     radius: Dp = 12.dp,
     iconSize: Dp = 24.dp,
     url: String? = null,
+    polaroid: Boolean = false,
 ) {
+    if (polaroid) {
+        val tilt = listOf(-2.5f, 1.8f, -1.2f)[Math.floorMod(tintIndex, 3)]
+        Box(
+            modifier
+                .rotate(tilt)
+                .shadow(3.dp, RoundedCornerShape(2.dp))
+                .background(PolaroidWhite, RoundedCornerShape(2.dp))
+                .padding(3.dp),
+        ) { PhotoThumb(path, Modifier.matchParentSize(), tintIndex, radius = 1.dp, iconSize = iconSize, url = url) }
+        return
+    }
     val shape = RoundedCornerShape(radius)
     val (bg, fg) = placeholderTints[Math.floorMod(tintIndex, placeholderTints.size)]
     val file = remember(path) { path?.let { File(it).takeIf { f -> f.exists() } } }
@@ -224,7 +247,7 @@ fun PhotoThumb(
                 modifier = Modifier.matchParentSize(),
             )
         } else {
-            PdIcon(R.drawable.ic_image, tint = fg, size = iconSize)
+            PdIcon(placeholderIcons[Math.floorMod(tintIndex, placeholderIcons.size)], tint = fg, size = iconSize)
         }
     }
 }
@@ -249,7 +272,7 @@ fun MemoryRow(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
-            PhotoThumb(photoPath, Modifier.size(64.dp), tintIndex = tintIndex, radius = 12.dp)
+            PhotoThumb(photoPath, Modifier.size(68.dp), tintIndex = tintIndex, radius = 12.dp, polaroid = true)
             Column(
                 Modifier.weight(1f),
                 verticalArrangement = Arrangement.spacedBy(4.dp),
