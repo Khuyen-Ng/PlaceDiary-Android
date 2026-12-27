@@ -42,8 +42,6 @@ import com.placediary.ui.theme.BrandGroupSoft
 import com.placediary.ui.theme.BrandPrimary
 import com.placediary.ui.theme.BrandPrimarySoft
 import com.placediary.ui.theme.PdText
-import com.placediary.ui.theme.StatusStar
-import com.placediary.ui.theme.StatusWarningSoft
 import com.placediary.ui.theme.TextSecondary
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
@@ -74,7 +72,6 @@ fun NotificationsScreen(
     onBack: () -> Unit,
     onOpenMemory: (String) -> Unit,
     onOpenGroup: (String) -> Unit,
-    onCheckInAt: (placeId: String) -> Unit,
 ) {
     val vm = appViewModel { NotificationsViewModel(it) }
     val items by vm.items.collectAsStateWithLifecycle()
@@ -95,7 +92,7 @@ fun NotificationsScreen(
             list.isEmpty() -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 EmptyState(
                     R.drawable.ic_bell, "Chưa có thông báo",
-                    "Hoạt động mới của nhóm và gợi ý lưu kỷ niệm sẽ hiện ở đây.",
+                    "Hoạt động mới của nhóm sẽ hiện ở đây.",
                 )
             }
             else -> {
@@ -104,11 +101,11 @@ fun NotificationsScreen(
                 LazyColumn(Modifier.fillMaxSize(), contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 16.dp, vertical = 8.dp)) {
                     if (recent.isNotEmpty()) {
                         item { Header("Hôm nay") }
-                        items(recent, key = { it.id }) { NotificationRow(it, vm, onOpenMemory, onOpenGroup, onCheckInAt) }
+                        items(recent, key = { it.id }) { NotificationRow(it, vm, onOpenMemory, onOpenGroup) }
                     }
                     if (earlier.isNotEmpty()) {
                         item { Header("Trước đó") }
-                        items(earlier, key = { it.id }) { NotificationRow(it, vm, onOpenMemory, onOpenGroup, onCheckInAt) }
+                        items(earlier, key = { it.id }) { NotificationRow(it, vm, onOpenMemory, onOpenGroup) }
                     }
                 }
             }
@@ -127,11 +124,9 @@ private fun NotificationRow(
     vm: NotificationsViewModel,
     onOpenMemory: (String) -> Unit,
     onOpenGroup: (String) -> Unit,
-    onCheckInAt: (String) -> Unit,
 ) {
     val (iconRes, bg, fg) = when (item.type) {
         NotificationType.MEMBER_JOINED -> Triple(R.drawable.ic_users, BrandGroupSoft, BrandGroup)
-        NotificationType.CHECKIN_SUGGESTION -> Triple(R.drawable.ic_map_pin, StatusWarningSoft, StatusStar)
         else -> Triple(R.drawable.ic_map_pin, BrandPrimarySoft, BrandPrimary)
     }
     Row(
@@ -146,7 +141,6 @@ private fun NotificationRow(
                 if (ref != null) when (item.type) {
                     NotificationType.GROUP_CHECKIN -> onOpenMemory(ref)
                     NotificationType.MEMBER_JOINED -> onOpenGroup(ref)
-                    NotificationType.CHECKIN_SUGGESTION -> onCheckInAt(ref)
                 }
             }
             .padding(16.dp),

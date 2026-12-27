@@ -63,11 +63,9 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.filterNotNull
-import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.launch
 import java.time.YearMonth
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -87,24 +85,9 @@ class HomeViewModel(private val c: AppContainer) : ViewModel() {
     val hasUnread: StateFlow<Boolean> =
         userId.flatMapLatest { c.notificationRepository.unreadCount(it) }.map { it > 0 }.state(false)
 
-    /** Mở app / quay lại Home: đồng bộ, và gợi ý check-in nếu người dùng đang ở gần một quán. */
+    /** Mở app / quay lại Home: đồng bộ dữ liệu. */
     fun refresh() {
         c.syncScheduler.schedule()
-        viewModelScope.launch { suggestNearbyPlace() }
-    }
-
-    private suspend fun suggestNearbyPlace() {
-        val id = c.sessionStore.currentUserId() ?: return
-        val settings = c.profileRepository.settings(id).first()
-        if (settings?.checkInReminder == false) return
-        val here = c.locationProvider.current() ?: return
-        val nearest = c.placeSearch.nearby(here.latitude, here.longitude).getOrNull()
-            ?.firstOrNull { (it.distanceMeters ?: Int.MAX_VALUE) <= ARRIVED_RADIUS_M } ?: return
-        c.notificationRepository.suggestCheckIn(id, nearest.toEntity())
-    }
-
-    private companion object {
-        const val ARRIVED_RADIUS_M = 60
     }
 }
 

@@ -244,7 +244,6 @@ private fun AppNavHost(initial: Startup, current: Startup) {
                     onBack = { navController.popBackStack() },
                     onOpenMemory = { navController.navigate(Routes.memory(it)) },
                     onOpenGroup = { navController.navigate(Routes.groupDetail(it)) },
-                    onCheckInAt = { navController.navigate(Routes.checkIn(placeId = it)) },
                 ) }
             }
 

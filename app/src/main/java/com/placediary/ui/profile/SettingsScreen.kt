@@ -123,9 +123,6 @@ fun SettingsScreen(onBack: () -> Unit) {
                 SectionLabel("THÔNG BÁO")
                 PdCard(Modifier.fillMaxWidth()) {
                     Column {
-                        SwitchRow(R.drawable.ic_map_pin, "Nhắc lưu kỷ niệm sau chuyến đi", settings?.checkInReminder ?: true) { on ->
-                            vm.update { it.copy(checkInReminder = on) }
-                        }
                         SwitchRow(R.drawable.ic_users, "Nhóm có kỷ niệm mới", settings?.groupNotifications ?: true) { on ->
                             vm.update { it.copy(groupNotifications = on) }
                         }
