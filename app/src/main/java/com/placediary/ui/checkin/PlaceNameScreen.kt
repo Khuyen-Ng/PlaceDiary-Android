@@ -30,7 +30,7 @@ import com.placediary.ui.theme.TextSecondary
 import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.background
 
-/** Tự đặt tên địa điểm. */
+/** Người dùng tự đặt tên cho địa điểm tại vị trí đã ghim (khi tìm không thấy quán). */
 @Composable
 fun PlaceNameScreen(pin: PlacePin?, onBack: () -> Unit, onConfirm: (PlaceEntity) -> Unit) {
     val container = rememberContainer()
@@ -38,7 +38,7 @@ fun PlaceNameScreen(pin: PlacePin?, onBack: () -> Unit, onConfirm: (PlaceEntity)
     var address by remember { mutableStateOf(pin?.address.orEmpty()) }
     var resolving by remember { mutableStateOf(false) }
 
-    // Đổi toạ độ ghim thành địa chỉ đọc được - mất mạng thì vẫn lưu được với toạ độ.
+    // Đổi toạ độ ghim thành địa chỉ đọc được; mất mạng thì vẫn lưu được với toạ độ.
     LaunchedEffect(pin) {
         if (pin?.latitude != null && pin.longitude != null && address.isBlank()) {
             resolving = true
@@ -68,7 +68,7 @@ fun PlaceNameScreen(pin: PlacePin?, onBack: () -> Unit, onConfirm: (PlaceEntity)
 
     ScreenColumn(Modifier.imePadding()) {
         PdTopBar("Đặt tên địa điểm", onBack = onBack)
-        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp).padding(top = 12.dp)) {
+        Column(Modifier.fillMaxWidth().background(androidx.compose.ui.graphics.Color(0xCCFAF7EE)).padding(horizontal = 16.dp).padding(top = 12.dp)) {
             PdSearchField(
                 value = name,
                 onValueChange = { name = it.take(80) },

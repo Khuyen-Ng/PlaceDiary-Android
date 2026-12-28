@@ -4,7 +4,7 @@
 
 create extension if not exists pgcrypto;
 
--- BẢNG
+-- === BẢNG ===
 
 create table if not exists public.profiles (
   id          uuid primary key references auth.users (id) on delete cascade,
@@ -16,7 +16,6 @@ create table if not exists public.profiles (
 
 create table if not exists public.user_settings (
   user_id             uuid primary key references auth.users (id) on delete cascade,
-  check_in_reminder   boolean not null default true,
   group_notifications boolean not null default true
 );
 
@@ -84,7 +83,7 @@ create table if not exists public.notifications (
 );
 create index if not exists notifications_user_idx on public.notifications (user_id, created_at desc);
 
---  HÀM HỖ TRỢ
+-- === HÀM HỖ TRỢ ===
 
 create or replace function public.is_group_member(gid uuid)
 returns boolean language sql stable security definer set search_path = public as $$
@@ -202,7 +201,7 @@ drop trigger if exists on_member_removed on public.group_members;
 create trigger on_member_removed
   after delete on public.group_members for each row execute function public.detach_member_checkins();
 
---  RPC NHÓM
+-- === RPC NHÓM ===
 
 -- Tạo mã mới nhóm ngẫu nhiên và không trùng với mã đã có
 create or replace function public.generate_invite_code()
@@ -347,7 +346,7 @@ begin
 end;
 $$;
 
--- RLS
+-- === RLS ===
 
 alter table public.profiles        enable row level security;
 alter table public.user_settings   enable row level security;
@@ -413,7 +412,7 @@ create policy notifications_update on public.notifications for update to authent
   using (user_id = auth.uid()) with check (user_id = auth.uid());
 create policy notifications_delete on public.notifications for delete to authenticated using (user_id = auth.uid());
 
--- STORAGE (ảnh kỷ niệm, bucket riêng tư)
+-- === STORAGE (ảnh kỷ niệm, bucket riêng tư) ===
 -- Đường dẫn ảnh: {user_id}/{check_in_id}/{photo_id}.jpg
 
 insert into storage.buckets (id, name, public)
@@ -435,7 +434,7 @@ create policy photos_storage_select on storage.objects for select to authenticat
     )
   );
 
--- QUYỀN GỌI RPC
+-- === QUYỀN GỌI RPC ===
 revoke all on function public.create_group(text, text, text) from public, anon;
 revoke all on function public.join_group(text) from public, anon;
 revoke all on function public.ensure_place(uuid, text, text, text, double precision, double precision) from public, anon;
@@ -453,7 +452,7 @@ grant execute on function public.transfer_ownership(uuid, uuid) to authenticated
 grant execute on function public.regenerate_invite_code(uuid) to authenticated;
 grant execute on function public.delete_group(uuid) to authenticated;
 
--- STORAGE (ảnh bìa nhóm, bucket công khai)
+-- === STORAGE (ảnh bìa nhóm, bucket công khai) ===
 -- Đường dẫn: {user_id}/{tên file}. Ai cũng đọc được, chỉ chủ file được ghi.
 insert into storage.buckets (id, name, public)
 values ('covers', 'covers', true)
@@ -469,7 +468,7 @@ create policy covers_update on storage.objects for update to authenticated
 create policy covers_delete on storage.objects for delete to authenticated
   using (bucket_id = 'covers' and (storage.foldername(name))[1] = auth.uid()::text);
 
--- XÓA TÀI KHOẢN
+-- === XÓA TÀI KHOẢN ===
 -- Trưởng nhóm phải chuyển quyền (transfer_ownership) trước khi xóa tài khoản.
 -- Nếu nhóm không còn ai khác thì nhóm được xóa theo tài khoản (cascade).
 

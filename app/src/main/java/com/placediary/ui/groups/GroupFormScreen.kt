@@ -125,7 +125,7 @@ fun GroupFormScreen(editId: String?, onBack: () -> Unit, onDone: (groupId: Strin
                 pickCover.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly))
             }
             FieldLabel("Tên nhóm", Modifier.padding(top = 12.dp), required = true)
-            PdTextField(vm.name, vm::onName)
+            PdTextField(vm.name, vm::onName, placeholder = "Ví dụ: Hội Ăn Sập SG")
             Text(
                 if (vm.showNameError && vm.name.isBlank()) "Vui lòng nhập tên nhóm" else "${vm.name.length}/$MAX_GROUP_NAME ký tự",
                 style = PdText.Body.copy(color = if (vm.showNameError && vm.name.isBlank()) StatusDanger else TextSecondary),
@@ -154,7 +154,7 @@ private fun CoverPicker(newCover: Uri?, existingUrl: String?, onClick: () -> Uni
             .fillMaxWidth()
             .height(140.dp)
             .clip(shape)
-            .background(androidx.compose.ui.graphics.Color(0xFFF3F8F4))
+            .background(com.placediary.ui.theme.BrandPrimarySoft)
             .clickable(onClick = onClick)
             .drawBehind {
                 if (newCover == null && existingUrl == null) {

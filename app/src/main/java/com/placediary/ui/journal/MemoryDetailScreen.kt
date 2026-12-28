@@ -1,5 +1,49 @@
 package com.placediary.ui.journal
 
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.derivedStateOf
+import androidx.compose.runtime.key
+import kotlin.math.floor
+import kotlin.math.ceil
+import kotlin.math.roundToInt
+
+import androidx.compose.runtime.rememberUpdatedState
+
+import androidx.compose.ui.graphics.drawscope.clipRect
+import androidx.compose.ui.graphics.drawscope.withTransform
+import androidx.compose.ui.graphics.layer.drawLayer
+import kotlin.math.pow
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.offset
+import androidx.compose.ui.layout.layout
+import androidx.compose.foundation.layout.width
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.graphics.TransformOrigin
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.zIndex
+import androidx.compose.ui.unit.sp
+import com.placediary.ui.theme.Handwriting
+import com.placediary.ui.theme.BrandPrimaryDark
+import com.placediary.ui.theme.BorderDefault
+import com.placediary.ui.theme.PolaroidWhite
+import com.placediary.ui.components.DashedDivider
+import androidx.compose.foundation.Image
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import android.Manifest
 import android.content.ActivityNotFoundException
 import android.content.pm.PackageManager
@@ -132,7 +176,8 @@ fun MemoryDetailScreen(
 
     var menuOpen by remember { mutableStateOf(false) }
     var confirmDelete by remember { mutableStateOf(false) }
-    var selectedPhoto by remember { mutableIntStateOf(0) }
+    // giữ trang đang xem khi xoay màn hình
+    var selectedPhoto by androidx.compose.runtime.saveable.rememberSaveable { mutableIntStateOf(0) }
     var showAllThumbs by remember { mutableStateOf(false) }
     var downloadMenu by remember { mutableStateOf(false) }
     var pendingDownload by remember { mutableStateOf<List<String?>?>(null) }
@@ -169,6 +214,8 @@ fun MemoryDetailScreen(
     val item = detail
     val mine = item != null && item.checkIn.userId == me
 
+    Box(Modifier.fillMaxSize()) {
+    if (item != null) DiaryBackdrop(item.checkIn.id)
     ScreenColumn {
         PdTopBar("Chi tiết kỷ niệm", onBack = onBack, actions = {
             if (mine) {
@@ -191,83 +238,18 @@ fun MemoryDetailScreen(
             }
         } else {
             val photos = item.sortedPhotos
-            Column(
-                Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Box {
-                    PhotoPager(photos.map { it.localPath }, selectedPhoto) { selectedPhoto = it }
-                    if (photos.isNotEmpty()) {
-                        Box(Modifier.align(Alignment.TopEnd).padding(10.dp)) {
-                            Box(
-                                Modifier.size(36.dp).clip(androidx.compose.foundation.shape.CircleShape)
-                                    .background(TextPrimary.copy(alpha = 0.55f)).clickable { downloadMenu = true },
-                                contentAlignment = Alignment.Center,
-                            ) { PdIcon(R.drawable.ic_download, tint = androidx.compose.ui.graphics.Color.White, size = 20.dp) }
-                            DropdownMenu(expanded = downloadMenu, onDismissRequest = { downloadMenu = false }) {
-                                DropdownMenuItem(
-                                    text = { Text("Tải ảnh này về máy", style = PdText.Body) },
-                                    onClick = {
-                                        downloadMenu = false
-                                        requestDownload(listOf(photos.getOrNull(selectedPhoto)?.localPath))
-                                    },
-                                )
-                                if (photos.size > 1) DropdownMenuItem(
-                                    text = { Text("Tải tất cả ${photos.size} ảnh", style = PdText.Body) },
-                                    onClick = {
-                                        downloadMenu = false
-                                        requestDownload(photos.map { it.localPath })
-                                    },
-                                )
-                            }
-                        }
-                    }
-                }
-                if (photos.size > 1) {
-                    ThumbStrip(photos.map { it.localPath }, selectedPhoto, showAllThumbs, { selectedPhoto = it }, { showAllThumbs = true })
-                }
-
-                Text(item.placeName(), style = PdText.DisplayNumber)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    PdChip(item.chipText(), item.chipKind())
-                    // Chạm vào địa chỉ để mở vị trí trên Google Maps
-                    Row(
-                        Modifier.weight(1f).then(
-                            item.place?.let { place -> Modifier.clickable { openInMaps(context, place) } } ?: Modifier,
-                        ),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                    ) {
-                        PdIcon(R.drawable.ic_map_pin, tint = BrandPrimary, size = 18.dp)
-                        Text(
-                            item.place?.address?.ifBlank { null } ?: item.areaText(),
-                            style = PdText.Body.copy(color = BrandPrimary),
-                            maxLines = 1,
-                            overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    StarRow(item.checkIn.rating, size = 20.dp)
-                    Text(
-                        "${Fmt.ratingText(item.checkIn.rating)} · ${Fmt.ratingDetailLabel(item.checkIn.rating)}",
-                        style = PdText.BodySemiBold,
-                    )
-                }
-
-                PdCard(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                        InfoRow(R.drawable.ic_calendar, "Ngày đi: ${Fmt.dateLong(item.checkIn.visitedAt)}")
-                        if (item.checkIn.cost > 0) InfoRow(R.drawable.ic_wallet, "Chi phí: ${Fmt.money(item.checkIn.cost)}")
-                        InfoRow(R.drawable.ic_heart, "Lần ghé thứ $visitNumber tại đây")
-                    }
-                }
-
-                if (item.checkIn.note.isNotBlank()) {
-                    Text("Cảm nhận", style = PdText.H2, modifier = Modifier.padding(top = 4.dp))
-                    Text(item.checkIn.note, style = PdText.Input.copy(color = TextPrimary), modifier = Modifier.padding(bottom = 16.dp))
-                }
-            }
+            val paths = photos.map { it.localPath }
+            JournalBook(
+                item = item,
+                paths = paths,
+                visitNumber = visitNumber,
+                page = selectedPhoto,
+                onPage = { selectedPhoto = it },
+                onOpenMaps = { item.place?.let { openInMaps(context, it) } },
+                onDownloadThis = { requestDownload(listOf(paths.getOrNull((selectedPhoto - 1).coerceAtLeast(0)))) },
+                onDownloadAll = { requestDownload(paths) },
+                modifier = Modifier.weight(1f).fillMaxWidth(),
+            )
 
             if (mine) {
                 BottomActionBar {
@@ -275,6 +257,7 @@ fun MemoryDetailScreen(
                 }
             }
         }
+    }
     }
 
     if (confirmDelete) {
@@ -298,36 +281,6 @@ fun MemoryDetailScreen(
 }
 
 @Composable
-private fun ThumbStrip(
-    paths: List<String?>,
-    selected: Int,
-    showAll: Boolean,
-    onSelect: (Int) -> Unit,
-    onShowAll: () -> Unit,
-) {
-    val collapsed = !showAll && paths.size > 4
-    val visible = if (collapsed) paths.take(3) else paths
-    androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-        itemsIndexed(visible) { index, path ->
-            PhotoThumb(
-                path,
-                Modifier.size(width = 72.dp, height = 56.dp).clickable { onSelect(index) }
-                    .then(if (index == selected) Modifier.border(2.dp, BrandPrimary, RoundedCornerShape(12.dp)) else Modifier),
-                tintIndex = index, radius = 12.dp,
-            )
-        }
-        if (collapsed) {
-            item {
-                Box(
-                    Modifier.size(width = 72.dp, height = 56.dp).clip(RoundedCornerShape(12.dp)).background(BgMuted).clickable(onClick = onShowAll),
-                    contentAlignment = Alignment.Center,
-                ) { Text("+${paths.size - 3}", style = PdText.H3.copy(color = TextSecondary)) }
-            }
-        }
-    }
-}
-
-@Composable
 private fun InfoRow(iconRes: Int, text: String) {
     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
         PdIcon(iconRes, tint = BrandPrimary, size = 20.dp)
@@ -335,36 +288,486 @@ private fun InfoRow(iconRes: Int, text: String) {
     }
 }
 
-/** Ảnh lớn có thể vuốt trái/phải; [selected] đồng bộ với dãy ảnh nhỏ bên dưới. */
+private val Moss = Color(0xFF649E51)
+private val SkyBlueSoft = Color(0xFF99BBE0)
+private val Backgrounds = listOf(R.drawable.bg_window, R.drawable.bg_lake, R.drawable.bg_stairs, R.drawable.bg_street, R.drawable.bg_village, R.drawable.bg_interlaken, R.drawable.bg_alps, R.drawable.bg_treestreet, R.drawable.bg_pergola, R.drawable.bg_wall, R.drawable.bg_cafe, R.drawable.bg_ginkgo, R.drawable.bg_arch, R.drawable.bg_greenwin, R.drawable.bg_plane)
+
+/** Sao 4 cánh vẽ tay (doodle) như trang nhật ký mẫu. */
 @Composable
-private fun PhotoPager(paths: List<String?>, selected: Int, onPageChanged: (Int) -> Unit) {
-    val pageCount = maxOf(paths.size, 1)
-    val pagerState = rememberPagerState(initialPage = selected.coerceIn(0, pageCount - 1), pageCount = { pageCount })
-    LaunchedEffect(selected) {
-        if (selected in 0 until pageCount && pagerState.currentPage != selected) pagerState.animateScrollToPage(selected)
-    }
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect { onPageChanged(it) }
-    }
-    Box(Modifier.fillMaxWidth().aspectRatio(328f / 196f)) {
-        HorizontalPager(pagerState, Modifier.fillMaxSize(), pageSpacing = 8.dp) { page ->
-            PhotoThumb(paths.getOrNull(page), Modifier.fillMaxSize(), tintIndex = page, radius = 16.dp, iconSize = 28.dp)
+private fun StarDoodle(modifier: Modifier = Modifier, size: androidx.compose.ui.unit.Dp = 22.dp, color: Color = TextPrimary) {
+    Canvas(modifier.size(size)) {
+        val c = Offset(this.size.width / 2, this.size.height / 2)
+        val r = this.size.minDimension / 2
+        val path = androidx.compose.ui.graphics.Path().apply {
+            moveTo(c.x, c.y - r)
+            quadraticTo(c.x, c.y, c.x + r, c.y)
+            quadraticTo(c.x, c.y, c.x, c.y + r)
+            quadraticTo(c.x, c.y, c.x - r, c.y)
+            quadraticTo(c.x, c.y, c.x, c.y - r)
+            close()
         }
-        if (paths.size > 1) {
-            Row(
-                Modifier.align(Alignment.BottomCenter).padding(bottom = 10.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                repeat(paths.size) { i ->
-                    Box(
-                        Modifier.size(if (i == pagerState.currentPage) 8.dp else 6.dp)
-                            .clip(androidx.compose.foundation.shape.CircleShape)
-                            .background(if (i == pagerState.currentPage) androidx.compose.ui.graphics.Color.White else androidx.compose.ui.graphics.Color.White.copy(alpha = 0.55f)),
+        drawPath(path, color)
+    }
+}
+
+/** Ảnh nền riêng của từng kỷ niệm, phủ kín cả màn hình (kể cả sau thanh tiêu đề). */
+@Composable
+private fun DiaryBackdrop(id: String) {
+    val bg = remember(id) { Backgrounds[Math.floorMod(id.hashCode() * -1640531527, Backgrounds.size)] }
+    Box(Modifier.fillMaxSize()) {
+        Image(painterResource(bg), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+        Box(
+            Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0x33FFFFFF), Color.Transparent, Color(0x66102030))),
+            ),
+        )
+    }
+}
+
+/**
+ * Trang nhật ký lật trên nền ảnh phong cảnh, không có bìa và không bị cắt trong khung chữ nhật:
+ * trang đang lật xoay quanh gáy bên trái (GPU, có phối cảnh) và lộ mặt sau giấy caro xanh lá.
+ * Trang đầu là thông tin, các trang sau là ảnh.
+ */
+@Composable
+private fun JournalBook(
+    item: CheckInDetail,
+    paths: List<String?>,
+    visitNumber: Int,
+    page: Int,
+    onPage: (Int) -> Unit,
+    onOpenMaps: () -> Unit,
+    onDownloadThis: () -> Unit,
+    onDownloadAll: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val pageCount = 1 + paths.size
+    val scope = rememberCoroutineScope()
+    var position by remember { mutableFloatStateOf(page.coerceIn(0, pageCount - 1).toFloat()) }
+    var anim by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val current by remember { derivedStateOf { position.roundToInt().coerceIn(0, pageCount - 1) } }
+
+    fun settle(target: Float) {
+        anim?.cancel()
+        val from = position
+        anim = scope.launch {
+            androidx.compose.animation.core.animate(
+                from, target,
+                animationSpec = androidx.compose.animation.core.tween(
+                    run {
+                    val n = kotlin.math.abs(target - from)
+                    if (n <= 1f) (650 * n).toInt().coerceAtLeast(220) else (650 + 200 * (n - 1f)).toInt().coerceAtMost(1200)
+                },
+                    easing = androidx.compose.animation.core.FastOutSlowInEasing,
+                ),
+            ) { v, _ -> position = v }
+            // chỉ báo trang cho màn cha khi đã dừng hẳn, tránh dựng lại cả màn hình giữa lúc đang lật
+            onPage(target.roundToInt())
+        }
+    }
+
+    Box(modifier) {
+        BoxWithConstraints(
+            Modifier
+                .fillMaxSize()
+                .pointerInput(pageCount) {
+                    var lastDx = 0f
+                    val tracker = androidx.compose.ui.input.pointer.util.VelocityTracker()
+                    var startPos = 0f
+                    detectHorizontalDragGestures(
+                        onDragStart = { anim?.cancel(); lastDx = 0f; tracker.resetTracking(); startPos = position },
+                        onHorizontalDrag = { change, dx ->
+                            tracker.addPosition(change.uptimeMillis, change.position)
+                            change.consume(); lastDx = dx
+                            position = (position - dx / (size.width * 0.75f)).coerceIn(0f, pageCount - 1f)
+                        },
+                        onDragEnd = {
+                            val vx = tracker.calculateVelocity().x
+                            val f = position - floor(position)
+                            val target = when {
+                                // vuốt nhanh: lật hẳn theo hướng vuốt, mỗi lần một trang
+                                vx < -700f -> minOf(ceil(position), floor(startPos) + 1f)
+                                vx > 700f -> maxOf(floor(position), ceil(startPos) - 1f)
+                                lastDx < 0 -> if (f > 0.3f) ceil(position) else floor(position)
+                                else -> if (f < 0.7f) floor(position) else ceil(position)
+                            }
+                            settle(target.coerceIn(0f, pageCount - 1f))
+                        },
+                        onDragCancel = { settle(position.roundToInt().toFloat()) },
                     )
                 }
+                .pointerInput(pageCount) {
+                    detectTapGestures { o ->
+                        val t = position.roundToInt()
+                        settle((if (o.x > size.width * 0.35f) t + 1 else t - 1).coerceIn(0, pageCount - 1).toFloat())
+                    }
+                },
+        ) {
+            // Màn dọc: trang tỷ lệ 340 x 600. Màn ngang: trang cao hết màn hình, nội dung cuộn dọc bên trong.
+            val landscape = maxWidth > maxHeight
+            val pw: androidx.compose.ui.unit.Dp
+            val ph: androidx.compose.ui.unit.Dp
+            if (landscape) {
+                pw = minOf(maxWidth - 120.dp, 560.dp)
+                ph = maxHeight - 48.dp
+            } else {
+                pw = minOf(maxWidth - 80.dp, (maxHeight - 48.dp) * (340f / 600f))
+                ph = pw * (600f / 340f)
+            }
+            Box(Modifier.align(Alignment.Center).padding(start = 26.dp, bottom = 14.dp).size(pw, ph)) {
+                // gáy caro xanh lá: khi đã lật sang trang là giữ nguyên độ rộng (các tờ đã lật chồng bên trái), không co lại
+                // (đọc position ở pha layout để không dựng lại cả khối mỗi khung hình khi lật)
+                Box(
+                    Modifier
+                        .layout { measurable, constraints ->
+                            val w = ((27f + 17f * position.coerceIn(0f, 1f)) * density).roundToInt()
+                            val placeable = measurable.measure(androidx.compose.ui.unit.Constraints.fixed(w, constraints.maxHeight))
+                            layout(w, placeable.height) { placeable.place(-(w - 1.dp.roundToPx()), 0) }
+                        }
+                        .shadow(6.dp, RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp))
+                        .clip(RoundedCornerShape(topStart = 3.dp, bottomStart = 3.dp)),
+                ) {
+                    GinghamPage(gutter = false)
+                    Box(
+                        Modifier.align(Alignment.CenterEnd).width(8.dp).fillMaxHeight().background(
+                            androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(Color.Transparent, Color(0x4428323A))),
+                        ),
+                    )
+                }
+                for (p in (current - 1).coerceAtLeast(0)..(current + 2).coerceAtMost(pageCount - 1)) {
+                    key(p) {
+                    FlipPage(p, pageCount, { position }) {
+                        if (p == 0) InfoPage(item, visitNumber, paths.isNotEmpty(), onOpenMaps, 1, pageCount)
+                        else PhotoPage(paths[p - 1], p, paths.size, item.placeName(), p + 1, pageCount, onDownloadThis, onDownloadAll)
+                    }
+                    }
+                }
+            }
+            // nhảy nhanh tới trang bất kỳ: chấm trang bấm được + nút về trang đầu
+            Row(
+                Modifier.align(Alignment.BottomCenter).padding(bottom = 4.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                repeat(pageCount) { i ->
+                    Box(
+                        Modifier.size(width = 22.dp, height = 36.dp).clickable(
+                            interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() },
+                            indication = null,
+                        ) { settle(i.toFloat()) },
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Box(
+                            Modifier.size(if (i == current) 10.dp else 7.dp)
+                                .clip(androidx.compose.foundation.shape.CircleShape)
+                                .background(if (i == current) Color.White else Color.White.copy(alpha = 0.55f)),
+                        )
+                    }
+                }
+            }
+            if (current > 0) {
+                Box(
+                    Modifier.align(Alignment.BottomStart).padding(start = 14.dp, bottom = 6.dp)
+                        .clip(androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .background(Color(0xFF2F2F2F).copy(alpha = 0.62f))
+                        .border(1.dp, Color.White.copy(alpha = 0.3f), androidx.compose.foundation.shape.RoundedCornerShape(50))
+                        .clickable { settle(0f) }
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                ) { Text("« Trang đầu", style = PdText.CaptionSemiBold.copy(color = Color.White)) }
             }
         }
     }
+}
+
+/** Một tờ giấy: mặt trước là nội dung, mặt sau (lộ ra khi lật qua nửa vòng) là giấy caro xanh lá. */
+@Composable
+private fun FlipPage(p: Int, pageCount: Int, position: () -> Float, content: @Composable () -> Unit) {
+    Box(Modifier.fillMaxSize().zIndex((pageCount - p).toFloat())) {
+        // mặt sau
+        Box(
+            Modifier.fillMaxSize().graphicsLayer {
+                val d = p - position()
+                val ry = (d * 180f).coerceIn(-180f, 0f)
+                transformOrigin = TransformOrigin(0f, 0.5f)
+                cameraDistance = 16f * density
+                rotationY = ry
+                // giữ hiện sau khi lật xong: mặt sau là phần gáy caro đang nằm bên trái
+                alpha = if (d < 0f && ry <= -90f) 1f else 0f
+            }
+            .drawWithContent {
+                // nửa sau của cú lật: cắt dần mặt sau (từ mép xa gáy) về đúng bề rộng gáy, nên khi lật xong
+                // nó trùng khít với gáy, không còn cảnh biến mất rồi gáy hiện lại
+                val d = p - position()
+                val t = ((-d - 0.5f) / 0.5f).coerceIn(0f, 1f)
+                val spinePx = 44.dp.toPx()
+                val w = size.width + (minOf(spinePx, size.width) - size.width) * t
+                clipRect(0f, 0f, w, size.height) { this@drawWithContent.drawContent() }
+            },
+        ) {
+            Box(Modifier.fillMaxSize().graphicsLayer { scaleX = -1f }) { GinghamPage() }
+        }
+        // mặt trước
+        Box(
+            Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    val d = p - position()
+                    if (d <= 0f) {
+                        val ry = (d * 180f).coerceAtLeast(-180f)
+                        transformOrigin = TransformOrigin(0f, 0.5f)
+                        cameraDistance = 16f * density
+                        rotationY = ry
+                        alpha = if (ry <= -90f) 0f else 1f
+                    } else {
+                        val s = 0.97f + 0.03f * (1f - d.coerceAtMost(1f))
+                        scaleX = s; scaleY = s
+                    }
+                },
+        ) {
+            // Nội dung nằm trong lớp riêng không đọc trạng thái lật: GPU chỉ ghi nó một lần rồi
+            // xoay/dịch lớp đó mỗi khung hình, không vẽ lại chữ, ảnh, giấy mỗi lần lật.
+            Box(Modifier.fillMaxSize().graphicsLayer { }) { content() }
+            // lớp bóng rẻ tiền: chỉ một hình chữ nhật đổi độ mờ
+            Box(
+                Modifier.fillMaxSize().drawBehind {
+                    val d = p - position()
+                    // trang đang lật tối dần khi dựng đứng; trang bên dưới được che bóng
+                    if (d < 0f) drawRect(Color(0xFF1B2A38), alpha = (-d).coerceIn(0f, 0.5f) * 0.7f)
+                    else if (d > 0f) drawRect(Color(0xFF1B2A38), alpha = d.coerceIn(0f, 1f) * 0.26f)
+                },
+            )
+        }
+    }
+}
+
+/** Mặt sau tờ giấy: caro xanh lá như trang trái của cuốn sổ mẫu. */
+@Composable
+private fun GinghamPage(gutter: Boolean = true) {
+    Canvas(Modifier.fillMaxSize()) {
+        drawRect(Color(0xFFF1F0DD))
+        val cell = 26.dp.toPx()
+        val band = Color(0xFF9DBB84).copy(alpha = 0.38f)
+        var x = 0f
+        while (x < size.width) { drawRect(band, Offset(x, 0f), androidx.compose.ui.geometry.Size(cell / 2, size.height)); x += cell }
+        var y = 0f
+        while (y < size.height) { drawRect(band, Offset(0f, y), androidx.compose.ui.geometry.Size(size.width, cell / 2)); y += cell }
+        val gw = 46.dp.toPx()
+        if (gutter) drawRect(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                0f to Color(0xFF28323A).copy(alpha = 0.45f), 1f to Color.Transparent, endX = gw,
+            ),
+            size = androidx.compose.ui.geometry.Size(gw, size.height),
+        )
+    }
+}
+
+@Composable
+private fun PaperBg() {
+    Image(painterResource(R.drawable.paper_plain), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+    // gáy sổ đậm dần vào trong
+    Canvas(Modifier.fillMaxSize()) {
+        val gutter = 46.dp.toPx()
+        drawRect(
+            androidx.compose.ui.graphics.Brush.horizontalGradient(
+                0f to Color(0xFF28323A).copy(alpha = 0.45f), 0.25f to Color(0xFF28323A).copy(alpha = 0.22f),
+                0.6f to Color(0xFF28323A).copy(alpha = 0.06f), 1f to Color.Transparent, endX = gutter,
+            ),
+            size = androidx.compose.ui.geometry.Size(gutter, size.height),
+        )
+    }
+}
+
+@Composable
+private fun PageFooter(pageNo: Int, pageCount: Int, modifier: Modifier = Modifier) {
+    Text(
+        "$pageNo / $pageCount",
+        style = PdText.Caption.copy(color = TextSecondary.copy(alpha = 0.8f), fontSize = 11.sp),
+        modifier = modifier,
+    )
+}
+
+/** Dòng gạch đầu dòng có ô vuông nhỏ như danh sách việc cần làm. */
+@Composable
+private fun CheckLine(content: @Composable androidx.compose.foundation.layout.RowScope.() -> Unit) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        Box(Modifier.size(12.dp).border(1.2.dp, TextPrimary.copy(alpha = 0.8f), RoundedCornerShape(2.dp)))
+        content()
+    }
+}
+
+/** Trang đầu: giấy kem kẻ dòng mờ, tiêu đề tô xanh lá như bút dạ, danh sách có ô vuông, vài ngôi sao. */
+@Composable
+private fun InfoPage(item: CheckInDetail, visitNumber: Int, hasPhotos: Boolean, onOpenMaps: () -> Unit, pageNo: Int, pageCount: Int) {
+    val ink = TextPrimary
+    val script = PdText.Body.copy(fontFamily = Handwriting, fontWeight = androidx.compose.ui.text.font.FontWeight.Medium)
+    Box(Modifier.fillMaxSize()) {
+        PaperBg()
+        Row(Modifier.align(Alignment.TopEnd).padding(top = 18.dp, end = 18.dp), verticalAlignment = Alignment.Top) {
+            StarDoodle(Modifier.padding(top = 10.dp), size = 9.dp)
+            StarDoodle(size = 22.dp)
+        }
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(start = 32.dp, end = 20.dp, top = 24.dp, bottom = 44.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp),
+        ) {
+            Text(
+                "NHẬT KÝ · LẦN GHÉ THỨ $visitNumber",
+                style = PdText.Caption.copy(color = TextSecondary, fontSize = 11.sp, letterSpacing = 1.6.sp),
+            )
+            Text(
+                item.placeName(),
+                style = PdText.H1.copy(fontSize = 24.sp, lineHeight = 32.sp),
+                modifier = Modifier.padding(end = 38.dp).drawBehind {
+                    drawRoundRect(
+                        Moss.copy(alpha = 0.5f),
+                        topLeft = Offset(-6.dp.toPx(), size.height * 0.42f),
+                        size = androidx.compose.ui.geometry.Size(size.width + 12.dp.toPx(), size.height * 0.5f),
+                        cornerRadius = androidx.compose.ui.geometry.CornerRadius(6.dp.toPx()),
+                    )
+                },
+            )
+            Text(Fmt.dateLong(item.checkIn.visitedAt), style = script.copy(fontSize = 14.sp, color = TextSecondary))
+
+            Column(Modifier.padding(top = 6.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                CheckLine {
+                    Text(
+                        item.place?.address?.ifBlank { null } ?: item.areaText(),
+                        style = script.copy(fontSize = 14.sp, color = ink),
+                        modifier = Modifier.weight(1f).then(if (item.place != null) Modifier.clickable(onClick = onOpenMaps) else Modifier),
+                    )
+                }
+                CheckLine {
+                    // chip, sao và điểm xuống dòng nguyên khối khi trang hẹp, không bẻ chữ giữa chừng
+                    @OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+                    androidx.compose.foundation.layout.FlowRow(
+                        Modifier.weight(1f),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp),
+                        itemVerticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        PdChip(item.chipText(), item.chipKind())
+                        StarRow(item.checkIn.rating, size = 16.dp)
+                        Text(
+                            Fmt.ratingText(item.checkIn.rating),
+                            style = script.copy(fontSize = 13.sp, color = TextSecondary),
+                            maxLines = 1, softWrap = false,
+                        )
+                    }
+                }
+                if (item.checkIn.cost > 0) CheckLine {
+                    Text("Chi phí: ${Fmt.money(item.checkIn.cost)}", style = script.copy(fontSize = 14.sp, color = ink), modifier = Modifier.weight(1f))
+                }
+            }
+
+            val note = item.checkIn.note
+            Text(
+                if (note.isNotBlank()) note else "Chưa viết gì cho chuyến đi này.",
+                style = script.copy(fontSize = 15.sp, lineHeight = 30.sp, color = if (note.isNotBlank()) ink else TextSecondary),
+                modifier = Modifier.padding(top = 6.dp).fillMaxWidth().drawBehind {
+                    val step = 30.dp.toPx()
+                    var y = step - 4.dp.toPx()
+                    while (y < size.height + 2.dp.toPx()) {
+                        drawLine(Color(0xFF8DA6B8).copy(alpha = 0.4f), Offset(0f, y), Offset(size.width, y), strokeWidth = 1.dp.toPx())
+                        y += step
+                    }
+                },
+            )
+            if (hasPhotos) {
+                Text("Vuốt sang trái để lật trang ảnh  ➜", style = script.copy(fontSize = 12.sp, color = TextSecondary), modifier = Modifier.padding(top = 4.dp))
+            }
+        }
+        PageFooter(pageNo, pageCount, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
+    }
+}
+
+/** Trang ảnh: ảnh giữ nguyên tỷ lệ gốc trong khung tem bưu điện; cuộn dọc được khi ảnh cao hơn trang. */
+@Composable
+private fun PhotoPage(
+    path: String?,
+    index: Int,
+    total: Int,
+    title: String,
+    pageNo: Int,
+    pageCount: Int,
+    onDownloadThis: () -> Unit,
+    onDownloadAll: () -> Unit,
+) {
+    var menu by remember { mutableStateOf(false) }
+    // đọc kích thước ảnh ngoài luồng chính, để không khựng khi trang vừa được dựng trong lúc lật
+    val ratio by androidx.compose.runtime.produceState(4f / 3f, path) {
+        value = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { photoAspect(path) } ?: (4f / 3f)
+    }
+    Box(Modifier.fillMaxSize()) {
+        PaperBg()
+        BoxWithConstraints(Modifier.fillMaxSize()) {
+            val viewport = maxHeight
+            Column(
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(rememberScrollState())
+                    .heightIn(min = viewport)
+                    .padding(start = 34.dp, end = 22.dp, top = 34.dp, bottom = 44.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                // khung tem: viền xanh đen có răng cưa
+                Box(
+                    Modifier
+                        .widthIn(max = 520.dp)
+                        .fillMaxWidth()
+                        .graphicsLayer { compositingStrategy = androidx.compose.ui.graphics.CompositingStrategy.Offscreen }
+                        .drawWithContent {
+                            drawContent()
+                            // viền ảnh mờ dần vào giấy
+                            val e = 16.dp.toPx(); val w = size.width; val h = size.height
+                            val clear = Color.Transparent; val keep = Color.Black
+                            val m = androidx.compose.ui.graphics.BlendMode.DstIn
+                            drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(clear, keep), 0f, e), size = androidx.compose.ui.geometry.Size(e, h), blendMode = m)
+                            drawRect(androidx.compose.ui.graphics.Brush.horizontalGradient(listOf(keep, clear), w - e, w), topLeft = Offset(w - e, 0f), size = androidx.compose.ui.geometry.Size(e, h), blendMode = m)
+                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(clear, keep), 0f, e), size = androidx.compose.ui.geometry.Size(w, e), blendMode = m)
+                            drawRect(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(keep, clear), h - e, h), topLeft = Offset(0f, h - e), size = androidx.compose.ui.geometry.Size(w, e), blendMode = m)
+                        },
+                ) {
+                    PhotoThumb(path, Modifier.fillMaxWidth().aspectRatio(ratio), tintIndex = index, radius = 1.dp, iconSize = 32.dp)
+                }
+                Text(
+                    "$title · ảnh $index/$total",
+                    style = PdText.Body.copy(fontFamily = Handwriting, fontSize = 14.sp, color = TextSecondary),
+                    maxLines = 1,
+                    overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+                    modifier = Modifier.padding(top = 14.dp),
+                )
+            }
+        }
+        Row(Modifier.align(Alignment.TopEnd).padding(top = 16.dp, end = 16.dp)) { StarDoodle(Modifier.padding(top = 8.dp), size = 8.dp); StarDoodle(size = 18.dp) }
+        Box(Modifier.align(Alignment.TopStart).padding(start = 40.dp, top = 8.dp)) {
+            Box(
+                Modifier.size(34.dp).clip(androidx.compose.foundation.shape.CircleShape)
+                    .background(Color(0xFF2F2F2F).copy(alpha = 0.7f)).clickable { menu = true },
+                contentAlignment = Alignment.Center,
+            ) { PdIcon(R.drawable.ic_download, tint = Color.White, size = 18.dp) }
+            DropdownMenu(expanded = menu, onDismissRequest = { menu = false }) {
+                DropdownMenuItem(text = { Text("Tải ảnh này về máy", style = PdText.Body) }, onClick = { menu = false; onDownloadThis() })
+                if (total > 1) DropdownMenuItem(text = { Text("Tải tất cả $total ảnh", style = PdText.Body) }, onClick = { menu = false; onDownloadAll() })
+            }
+        }
+        PageFooter(pageNo, pageCount, Modifier.align(Alignment.BottomCenter).padding(bottom = 12.dp))
+    }
+}
+
+/** Tỷ lệ gốc (rộng/cao) của ảnh, có tính hướng xoay EXIF; null nếu chưa có file trên máy. */
+private fun photoAspect(path: String?): Float? {
+    val file = path?.let { java.io.File(it) }?.takeIf { it.exists() } ?: return null
+    val opts = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+    android.graphics.BitmapFactory.decodeFile(file.path, opts)
+    var w = opts.outWidth
+    var h = opts.outHeight
+    if (w <= 0 || h <= 0) return null
+    val orientation = runCatching {
+        androidx.exifinterface.media.ExifInterface(file.path)
+            .getAttributeInt(androidx.exifinterface.media.ExifInterface.TAG_ORIENTATION, 1)
+    }.getOrDefault(1)
+    if (orientation in 5..8) { val t = w; w = h; h = t }
+    return w.toFloat() / h
 }
 
 /** Mở địa điểm trong Google Maps (hoặc trình duyệt nếu máy chưa cài Maps). */

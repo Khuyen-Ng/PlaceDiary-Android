@@ -47,6 +47,12 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Ký bản debug bằng keystore release để SHA-1 khớp với client Google đã khai báo
+            if (rootProject.file("keystore.properties").exists()) {
+                signingConfig = signingConfigs.getByName("release")
+            }
+        }
         release {
             isMinifyEnabled = false
             if (rootProject.file("keystore.properties").exists()) {

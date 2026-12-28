@@ -31,6 +31,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -52,7 +53,11 @@ import com.placediary.ui.theme.TextSecondary
 /** Nền canvas + chừa chỗ cho thanh trạng thái. Mọi màn hình bắt đầu từ đây. */
 @Composable
 fun ScreenColumn(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
-    Column(modifier.fillMaxSize().background(BgCanvas).statusBarsPadding()) { content() }
+    val legacy = com.placediary.ui.theme.LegacyPalette
+    Column(modifier.fillMaxSize().background(if (legacy) BgCanvas else Color.Transparent).statusBarsPadding()) {
+        if (legacy) GinghamBand(height = 8.dp)
+        content()
+    }
 }
 
 /** Thanh tiêu đề: mũi tên quay lại + tiêu đề + các nút bên phải. */
@@ -66,6 +71,14 @@ fun PdTopBar(
     Row(
         modifier
             .fillMaxWidth()
+            .then(
+                if (com.placediary.ui.theme.LegacyPalette) Modifier
+                else Modifier
+                    .padding(horizontal = 12.dp, vertical = 6.dp)
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(androidx.compose.ui.graphics.Brush.verticalGradient(listOf(com.placediary.ui.theme.GlassTop, com.placediary.ui.theme.GlassBottom)))
+                    .border(1.dp, com.placediary.ui.theme.GlassBorder, RoundedCornerShape(22.dp)),
+            )
             .height(56.dp)
             .padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -94,15 +107,19 @@ enum class MainTab { Home, Groups, Profile }
 
 @Composable
 fun BottomNavBar(selected: MainTab, onSelect: (MainTab) -> Unit) {
+    val pill = RoundedCornerShape(30.dp)
     Column(
         Modifier
             .fillMaxWidth()
-            .background(BgSurface)
-            .navigationBarsPadding(),
+            .navigationBarsPadding()
+            .padding(start = 20.dp, end = 20.dp, bottom = 10.dp)
+            .shadow(14.dp, pill, ambientColor = Color(0x66000000), spotColor = Color(0x66000000))
+            .clip(pill)
+            .background(com.placediary.ui.theme.GlassDark)
+            .border(1.dp, Color.White.copy(alpha = 0.28f), pill),
     ) {
-        Box(Modifier.fillMaxWidth().height(1.dp).background(BorderDefault))
-        Row(Modifier.fillMaxWidth().height(64.dp), verticalAlignment = Alignment.CenterVertically) {
-            NavItem(MainTab.Home, "Home", R.drawable.ic_house, selected, onSelect)
+        Row(Modifier.fillMaxWidth().height(60.dp), verticalAlignment = Alignment.CenterVertically) {
+            NavItem(MainTab.Home, "Home", R.drawable.ic_book_open, selected, onSelect)
             NavItem(MainTab.Groups, "Nhóm", R.drawable.ic_users, selected, onSelect)
             NavItem(MainTab.Profile, "Hồ sơ", R.drawable.ic_user, selected, onSelect)
         }
@@ -131,13 +148,13 @@ private fun RowScope.NavItem(
                 .width(54.dp)
                 .height(30.dp)
                 .clip(CircleShape)
-                .background(if (isSelected) BrandPrimarySoft else Color.Transparent),
+                .background(if (isSelected) Color.White.copy(alpha = 0.14f) else Color.Transparent),
             contentAlignment = Alignment.Center,
-        ) { PdIcon(iconRes, tint = if (isSelected) BrandPrimaryDark else TextSecondary) }
+        ) { PdIcon(iconRes, tint = if (isSelected) Color(0xFF8FD67A) else Color(0xFFB9B3A6)) }
         Text(
             label,
             style = PdText.LabelNav.copy(
-                color = if (isSelected) BrandPrimaryDark else TextSecondary,
+                color = if (isSelected) Color(0xFF8FD67A) else Color(0xFFB9B3A6),
                 fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Medium,
             ),
             modifier = Modifier.padding(top = 2.dp),
@@ -284,7 +301,12 @@ fun NoticeStrip(
 }
 
 @Composable
-fun SectionHeader(title: String, modifier: Modifier = Modifier, actionLabel: String? = null, onAction: (() -> Unit)? = null) {
+fun SectionHeader(
+    title: String,
+    modifier: Modifier = Modifier,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null,
+) {
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(title, style = PdText.H2, modifier = Modifier.weight(1f))
         if (actionLabel != null && onAction != null) {
@@ -299,7 +321,7 @@ fun SectionHeader(title: String, modifier: Modifier = Modifier, actionLabel: Str
 
 @Composable
 fun BottomActionBar(content: @Composable () -> Unit) {
-    Column(Modifier.fillMaxWidth().background(BgSurface).navigationBarsPadding()) {
+    Column(Modifier.fillMaxWidth().background(Color(0xE6FAF7EE)).navigationBarsPadding()) {
         Box(Modifier.fillMaxWidth().height(1.dp).background(BorderDefault))
         Box(Modifier.padding(16.dp)) { content() }
     }
@@ -330,4 +352,21 @@ fun BorderedRow(modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, co
         verticalAlignment = Alignment.CenterVertically,
         content = content,
     )
+}
+
+
+/** Ảnh thiên nhiên phủ kín màn hình, phủ lớp sương trắng mỏng để chữ vẫn đọc được. */
+@Composable
+fun NatureBackdrop(@androidx.annotation.DrawableRes res: Int, modifier: Modifier = Modifier) {
+    Box(modifier.fillMaxSize()) {
+        androidx.compose.foundation.Image(
+            androidx.compose.ui.res.painterResource(res), null,
+            Modifier.fillMaxSize(), contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                androidx.compose.ui.graphics.Brush.verticalGradient(listOf(Color(0xB3FFFFFF), Color(0x99FFFFFF), Color(0xC0F2ECDD))),
+            ),
+        )
+    }
 }
