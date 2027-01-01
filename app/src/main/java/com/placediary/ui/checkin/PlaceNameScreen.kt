@@ -52,15 +52,16 @@ fun PlaceNameScreen(pin: PlacePin?, onBack: () -> Unit, onConfirm: (PlaceEntity)
         if (name.isBlank()) return
         scope.launch {
             // Dùng lại địa điểm đã có cùng tên và vị trí để không tạo bản trùng
-            val existing = container.diaryRepository.findSamePlace(name, pin?.latitude, pin?.longitude)
             onConfirm(
-                existing ?: PlaceEntity(
-                    id = PlaceSearchRepository.newManualId(),
-                    name = name.trim(),
-                    category = "Địa điểm",
-                    address = address,
-                    latitude = pin?.latitude,
-                    longitude = pin?.longitude,
+                container.diaryRepository.resolvePlace(
+                    PlaceEntity(
+                        id = PlaceSearchRepository.newManualId(),
+                        name = name.trim(),
+                        category = "Địa điểm",
+                        address = address,
+                        latitude = pin?.latitude,
+                        longitude = pin?.longitude,
+                    ),
                 ),
             )
         }

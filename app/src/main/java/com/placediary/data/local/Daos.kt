@@ -43,8 +43,8 @@ interface PlaceDao {
     @Query("SELECT * FROM places WHERE id = :id")
     suspend fun get(id: String): PlaceEntity?
 
-    @Query("SELECT * FROM places WHERE LOWER(name) = LOWER(:name)")
-    suspend fun findByName(name: String): List<PlaceEntity>
+    @Query("SELECT * FROM places")
+    suspend fun getAll(): List<PlaceEntity>
 }
 
 @Dao

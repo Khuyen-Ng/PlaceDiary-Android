@@ -10,6 +10,7 @@ import com.placediary.data.local.PlaceEntity
 import com.placediary.data.local.SyncState
 import com.placediary.data.sync.SyncScheduler
 import kotlinx.coroutines.flow.Flow
+import java.text.Normalizer
 import java.time.YearMonth
 import java.time.ZoneId
 import java.util.UUID
@@ -75,17 +76,28 @@ class DiaryRepository(
         return checkIns.countAtPlaceBetween(userId, placeId, excludeId ?: "", from, to) > 0
     }
 
-    /** Tìm địa điểm đã có cùng tên (và ở gần nếu có toạ độ) để dùng lại thay vì tạo bản trùng. */
-    suspend fun findSamePlace(name: String, latitude: Double?, longitude: Double?): PlaceEntity? =
-        db.placeDao().findByName(name.trim()).firstOrNull { p ->
-            if (latitude == null || longitude == null || p.latitude == null || p.longitude == null) {
-                true
-            } else {
-                val out = FloatArray(1)
-                android.location.Location.distanceBetween(latitude, longitude, p.latitude, p.longitude, out)
-                out[0] <= SAME_PLACE_RADIUS_M
-            }
+    /**
+     * Trả về địa điểm đã có trên máy nếu là cùng một nơi với [place], để không tạo bản trùng:
+     * cùng id, hoặc cùng tên và cách không quá [SAME_PLACE_RADIUS_M] (thiếu toạ độ thì so địa chỉ).
+     */
+    suspend fun resolvePlace(place: PlaceEntity): PlaceEntity {
+        db.placeDao().get(place.id)?.let { return it }
+        val name = place.name.normalized()
+        return db.placeDao().getAll().firstOrNull { it.name.normalized() == name && isSameSpot(it, place) } ?: place
+    }
+
+    private fun isSameSpot(a: PlaceEntity, b: PlaceEntity): Boolean {
+        if (a.latitude == null || a.longitude == null || b.latitude == null || b.longitude == null) {
+            return a.address.normalized() == b.address.normalized()
         }
+        val out = FloatArray(1)
+        android.location.Location.distanceBetween(a.latitude, a.longitude, b.latitude, b.longitude, out)
+        return out[0] <= SAME_PLACE_RADIUS_M
+    }
+
+    /** Chuẩn hoá để so sánh. Làm ở đây vì LOWER() của SQLite không đổi được chữ hoa có dấu. */
+    private fun String.normalized(): String =
+        Normalizer.normalize(this, Normalizer.Form.NFC).trim().replace(Regex("\\s+"), " ").lowercase()
 
     /** Lưu check-in vào máy trước (dùng được khi offline), rồi xếp lịch gửi lên máy chủ. */
     suspend fun save(userId: String, draft: CheckInDraft): String {
