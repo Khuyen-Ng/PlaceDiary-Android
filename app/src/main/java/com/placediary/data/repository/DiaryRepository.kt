@@ -100,11 +100,13 @@ class DiaryRepository(
         val keptIds = photos.map { it.id }.toSet()
         checkIns.getPhotos(id).filter { it.id !in keptIds }.forEach { photoStorage.delete(it.localPath) }
 
+        // Nhóm có thể đã bị xóa khi biểu mẫu còn mở: lưu thành kỷ niệm cá nhân
+        val groupIds = db.groupDao().getIds()
         val now = System.currentTimeMillis()
         val entity = CheckInEntity(
             id = id,
             userId = userId,
-            groupId = existing?.groupId ?: draft.groupId,
+            groupId = (existing?.groupId ?: draft.groupId)?.takeIf { it in groupIds },
             placeId = draft.place.id,
             rating = draft.rating,
             note = draft.note.trim(),

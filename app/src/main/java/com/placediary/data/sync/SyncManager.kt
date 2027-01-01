@@ -138,7 +138,8 @@ class SyncManager(
             val removed = groupDao.getIds() - groups.map { it.id }.toSet()
             removed.chunked(SQL_CHUNK).forEach { groupDao.deleteAll(it) }
             groupDao.clearMembers()
-            groupDao.upsertMembers(members.map { it.toEntity() })
+            val groupIds = groups.map { it.id }.toSet()
+            groupDao.upsertMembers(members.filter { it.groupId in groupIds }.map { it.toEntity() })
         }
     }
 
@@ -146,10 +147,14 @@ class SyncManager(
         val dao = db.checkInDao()
         val remoteCheckIns = remote.fetchCheckIns()
         val pendingIds = dao.getUnsynced().map { it.id }.toSet()
-        val fresh = remoteCheckIns.filter { it.id !in pendingIds }
-        val freshIds = fresh.map { it.id }
+        val candidates = remoteCheckIns.filter { it.id !in pendingIds }
 
-        val places = remote.fetchPlaces(fresh.map { it.placeId })
+        val places = remote.fetchPlaces(candidates.map { it.placeId })
+        // Khóa ngoại: bỏ qua check-in chưa có địa điểm hoặc nhóm trên máy, lượt đồng bộ sau sẽ lấy lại
+        val placeIds = places.map { it.id }.toSet()
+        val groupIds = db.groupDao().getIds().toSet()
+        val fresh = candidates.filter { it.placeId in placeIds && (it.groupId == null || it.groupId in groupIds) }
+        val freshIds = fresh.map { it.id }
         val photos = remote.fetchPhotos(freshIds)
         val knownLocalPaths = freshIds.chunked(SQL_CHUNK)
             .flatMap { dao.getPhotosOf(it) }

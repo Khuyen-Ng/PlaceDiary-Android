@@ -5,6 +5,7 @@ import androidx.room.Insert
 import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import androidx.room.Transaction
+import androidx.room.Upsert
 import kotlinx.coroutines.flow.Flow
 
 @Dao
@@ -33,10 +34,10 @@ interface ProfileDao {
 
 @Dao
 interface PlaceDao {
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(place: PlaceEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(places: List<PlaceEntity>)
 
     @Query("SELECT * FROM places WHERE id = :id")
@@ -115,10 +116,10 @@ interface CheckInDao {
     )
     suspend fun countAtPlaceBetween(userId: String, placeId: String, excludeId: String, fromMillis: Long, toMillis: Long): Int
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(checkIn: CheckInEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(checkIns: List<CheckInEntity>)
 
     /** Đánh dấu đã đồng bộ, chỉ khi bản ghi không bị sửa trong lúc đang gửi lên. */
@@ -200,10 +201,10 @@ interface GroupDao {
     @Query("SELECT id FROM groups")
     suspend fun getIds(): List<String>
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsert(group: GroupEntity)
 
-    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    @Upsert
     suspend fun upsertAll(groups: List<GroupEntity>)
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
