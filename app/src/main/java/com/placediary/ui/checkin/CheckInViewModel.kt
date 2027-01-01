@@ -72,6 +72,8 @@ class CheckInViewModel(private val c: AppContainer) : ViewModel() {
         private set
 
     private var started = false
+    /** Địa điểm và ngày trước khi sửa: chỉ cảnh báo trùng nếu người dùng đổi một trong hai. */
+    private var originalVisit: Pair<String, Long>? = null
 
     val groups: StateFlow<List<GroupWithCount>> =
         c.groupRepository.groups().stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), emptyList())
@@ -88,6 +90,7 @@ class CheckInViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch {
             when {
                 editId != null -> c.diaryRepository.detail(editId).first()?.let { d ->
+                    originalVisit = d.checkIn.placeId to d.checkIn.visitedAt
                     form = CheckInForm(
                         editId = editId,
                         groupId = d.checkIn.groupId,
@@ -150,8 +153,9 @@ class CheckInViewModel(private val c: AppContainer) : ViewModel() {
         viewModelScope.launch {
             try {
                 val userId = c.sessionStore.currentUserId() ?: error("not_authenticated")
-                if (!confirmedDuplicate && !f.isEdit &&
-                    c.diaryRepository.hasVisitOnDay(userId, f.place.id, f.visitedAt, f.editId)
+                val place = c.diaryRepository.resolvePlace(f.place)
+                if (!confirmedDuplicate && originalVisit != (place.id to f.visitedAt) &&
+                    c.diaryRepository.hasVisitOnDay(userId, place.id, f.visitedAt, f.editId)
                 ) {
                     duplicateWarning = true
                     saving = false
@@ -163,7 +167,7 @@ class CheckInViewModel(private val c: AppContainer) : ViewModel() {
                     CheckInDraft(
                         id = f.editId,
                         groupId = f.groupId,
-                        place = f.place,
+                        place = place,
                         rating = f.rating,
                         note = f.note,
                         visitedAt = f.visitedAt,

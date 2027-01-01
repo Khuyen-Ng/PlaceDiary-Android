@@ -1,6 +1,7 @@
 package com.placediary.data.local
 
 import androidx.room.Entity
+import androidx.room.ForeignKey
 import androidx.room.Index
 import androidx.room.PrimaryKey
 
@@ -59,6 +60,9 @@ data class GroupEntity(
 
 @Entity(
     tableName = "group_members",
+    foreignKeys = [
+        ForeignKey(entity = GroupEntity::class, parentColumns = ["id"], childColumns = ["groupId"], onDelete = ForeignKey.CASCADE),
+    ],
     indices = [Index("groupId"), Index("userId")],
 )
 data class GroupMemberEntity(
@@ -71,6 +75,11 @@ data class GroupMemberEntity(
 
 @Entity(
     tableName = "check_ins",
+    foreignKeys = [
+        ForeignKey(entity = PlaceEntity::class, parentColumns = ["id"], childColumns = ["placeId"], onDelete = ForeignKey.RESTRICT),
+        // Như máy chủ: nhóm không còn thì kỷ niệm được giữ lại thành kỷ niệm cá nhân
+        ForeignKey(entity = GroupEntity::class, parentColumns = ["id"], childColumns = ["groupId"], onDelete = ForeignKey.SET_NULL),
+    ],
     indices = [Index("userId"), Index("groupId"), Index("placeId"), Index("syncState")],
 )
 data class CheckInEntity(
@@ -92,7 +101,13 @@ data class CheckInEntity(
     val syncError: String? = null,
 )
 
-@Entity(tableName = "check_in_photos", indices = [Index("checkInId")])
+@Entity(
+    tableName = "check_in_photos",
+    foreignKeys = [
+        ForeignKey(entity = CheckInEntity::class, parentColumns = ["id"], childColumns = ["checkInId"], onDelete = ForeignKey.CASCADE),
+    ],
+    indices = [Index("checkInId")],
+)
 data class CheckInPhotoEntity(
     @PrimaryKey val id: String,
     val checkInId: String,
