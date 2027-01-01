@@ -21,6 +21,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -38,6 +39,11 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.google.android.gms.common.moduleinstall.InstallStatusListener
+import com.google.android.gms.common.moduleinstall.ModuleInstall
+import com.google.android.gms.common.moduleinstall.ModuleInstallRequest
+import com.google.android.gms.common.moduleinstall.ModuleInstallStatusUpdate.InstallState
+import com.google.mlkit.common.MlKitException
 import com.google.mlkit.vision.barcode.common.Barcode
 import com.google.mlkit.vision.codescanner.GmsBarcodeScannerOptions
 import com.google.mlkit.vision.codescanner.GmsBarcodeScanning
@@ -123,24 +129,77 @@ fun JoinGroupScreen(initialCode: String, onBack: () -> Unit, onJoined: (String) 
     val context = LocalContext.current
     val focus = remember { FocusRequester() }
     var scanError by remember { mutableStateOf<String?>(null) }
+    var scanInfo by remember { mutableStateOf<String?>(null) }
+    val scanner = remember {
+        GmsBarcodeScanning.getClient(
+            context,
+            GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build(),
+        )
+    }
+    val moduleClient = remember { ModuleInstall.getClient(context) }
+    val installListener = remember {
+        InstallStatusListener { update ->
+            when (update.installState) {
+                InstallState.STATE_COMPLETED -> if (scanInfo != null) scanInfo = "Máy quét đã sẵn sàng, hãy bấm quét lại."
+                InstallState.STATE_FAILED, InstallState.STATE_CANCELED -> if (scanInfo != null) {
+                    scanInfo = null
+                    scanError = "Không tải được máy quét QR. Kiểm tra mạng rồi thử lại, hoặc nhập mã bằng tay."
+                }
+            }
+        }
+    }
+
+    /** Máy quét nằm trong Google Play services và phải tải về ở lần dùng đầu tiên. */
+    fun installScanner() {
+        val request = ModuleInstallRequest.newBuilder().addApi(scanner).setListener(installListener).build()
+        moduleClient.installModules(request)
+            .addOnSuccessListener { if (it.areModulesAlreadyInstalled() && scanInfo != null) scanInfo = "Máy quét đã sẵn sàng, hãy bấm quét lại." }
+            .addOnFailureListener {
+                if (scanInfo != null) {
+                    scanInfo = null
+                    scanError = "Không tải được máy quét QR. Hãy cập nhật Google Play services, hoặc nhập mã bằng tay."
+                }
+            }
+    }
+
+    // Tải sẵn khi mở màn hình để lúc bấm quét là dùng được ngay
+    DisposableEffect(Unit) {
+        installScanner()
+        onDispose { moduleClient.unregisterListener(installListener) }
+    }
 
     LaunchedEffect(vm.joinedGroupId) { vm.joinedGroupId?.let(onJoined) }
     LaunchedEffect(Unit) { if (initialCode.isEmpty()) focus.requestFocus() }
 
-    fun scanQr() {
-        scanError = null
-        val options = GmsBarcodeScannerOptions.Builder().setBarcodeFormats(Barcode.FORMAT_QR_CODE).build()
-        GmsBarcodeScanning.getClient(context, options).startScan()
+    fun startScan() {
+        scanner.startScan()
             .addOnSuccessListener { barcode ->
                 val found = Regex("[A-Za-z0-9]{$CODE_LENGTH}").findAll(barcode.rawValue.orEmpty()).lastOrNull()?.value
                 if (found != null) vm.onCode(found) else scanError = "Mã QR này không phải mã mời của PlaceDiary."
             }
             .addOnFailureListener { e ->
                 // Người dùng đóng màn quét không phải là lỗi
-                if (e !is com.google.android.gms.common.api.ApiException || e.statusCode != 13) {
-                    scanError = "Không mở được máy quét QR. Bạn có thể nhập mã bằng tay."
+                val code = (e as? MlKitException)?.errorCode
+                if (code != MlKitException.CODE_SCANNER_CANCELLED) {
+                    android.util.Log.w("JoinGroup", "Không mở được máy quét QR", e)
+                    scanError = "Không mở được máy quét QR${code?.let { " (lỗi $it)" }.orEmpty()}. Bạn có thể nhập mã bằng tay."
                 }
             }
+    }
+
+    fun scanQr() {
+        scanError = null
+        scanInfo = null
+        moduleClient.areModulesAvailable(scanner)
+            .addOnSuccessListener {
+                if (it.areModulesAvailable()) {
+                    startScan()
+                } else {
+                    scanInfo = "Đang tải máy quét QR (chỉ lần đầu). Hãy giữ kết nối mạng và chờ một chút."
+                    installScanner()
+                }
+            }
+            .addOnFailureListener { startScan() }
     }
 
     ScreenColumn(Modifier.imePadding()) {
@@ -167,6 +226,7 @@ fun JoinGroupScreen(initialCode: String, onBack: () -> Unit, onJoined: (String) 
                 Box(Modifier.weight(1f).height(1.dp).background(BorderDefault))
             }
             PdButton("Quét mã QR", ::scanQr, Modifier.fillMaxWidth(), style = ButtonStyle.Outline)
+            scanInfo?.let { Text(it, style = PdText.Caption.copy(color = TextSecondary), modifier = Modifier.padding(top = 8.dp)) }
             scanError?.let { Text(it, style = PdText.Caption.copy(color = StatusDanger), modifier = Modifier.padding(top = 8.dp)) }
 
             when (val p = vm.preview) {

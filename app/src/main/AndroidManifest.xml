@@ -32,6 +32,11 @@
             </intent-filter>
         </activity>
 
+        <!-- Nhờ Google Play services tải sẵn máy quét mã QR khi cài app -->
+        <meta-data
+            android:name="com.google.mlkit.vision.DEPENDENCIES"
+            android:value="barcode_ui" />
+
         <provider
             android:name="androidx.core.content.FileProvider"
             android:authorities="${applicationId}.fileprovider"
